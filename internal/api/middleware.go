@@ -5,16 +5,21 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"time"
 )
 
 const requestIDHeader = "X-Request-Id"
 
+// requestIDPattern bounds client-supplied request IDs before they are echoed
+// back in a response header and stored in the request log.
+var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]{1,128}$`)
+
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(requestIDHeader)
-		if id == "" {
+		if id == "" || !requestIDPattern.MatchString(id) {
 			id = generateID()
 		}
 		w.Header().Set(requestIDHeader, id)

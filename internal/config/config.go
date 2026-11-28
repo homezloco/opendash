@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -27,6 +28,11 @@ type Config struct {
 	AuthEnabled      bool
 	SecureCookies    bool
 	SessionLifetime  time.Duration
+	HoneypotEnabled  bool
+	// TrustedProxyCIDRs lists proxies whose X-Forwarded-For header may be
+	// honoured when resolving client IPs. Empty means RemoteAddr only —
+	// correct when the server is directly exposed (the stock container).
+	TrustedProxyCIDRs []*net.IPNet
 }
 
 func Load() (*Config, error) {
@@ -49,6 +55,7 @@ func Load() (*Config, error) {
 		AuthEnabled:      true,
 		SecureCookies:    false,
 		SessionLifetime:  24 * time.Hour,
+		HoneypotEnabled:  true,
 	}
 
 	if v := os.Getenv("OPENDASH_HTTP_PORT"); v != "" {
@@ -110,6 +117,34 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("invalid OPENDASH_SESSION_LIFETIME")
 		}
 		cfg.SessionLifetime = d
+	}
+	if err := parseBool("OPENDASH_HONEYPOT_ENABLED", &cfg.HoneypotEnabled); err != nil {
+		return nil, err
+	}
+	if v := os.Getenv("OPENDASH_TRUSTED_PROXY_CIDRS"); v != "" {
+		for _, part := range strings.Split(v, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			// Bare IPs are treated as single-host CIDRs.
+			if !strings.Contains(part, "/") {
+				ip := net.ParseIP(part)
+				if ip == nil {
+					return nil, fmt.Errorf("invalid OPENDASH_TRUSTED_PROXY_CIDRS entry %q", part)
+				}
+				bits := 32
+				if ip.To4() == nil {
+					bits = 128
+				}
+				part = fmt.Sprintf("%s/%d", part, bits)
+			}
+			_, cidr, err := net.ParseCIDR(part)
+			if err != nil {
+				return nil, fmt.Errorf("invalid OPENDASH_TRUSTED_PROXY_CIDRS entry %q: %w", part, err)
+			}
+			cfg.TrustedProxyCIDRs = append(cfg.TrustedProxyCIDRs, cidr)
+		}
 	}
 
 	return cfg, nil

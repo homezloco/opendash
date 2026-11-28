@@ -81,3 +81,33 @@ CREATE TABLE backup_schedules (
     enabled INTEGER NOT NULL, interval_hours INTEGER NOT NULL, retention_count INTEGER NOT NULL,
     retention_days INTEGER NOT NULL, next_run_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
+
+-- migration:5
+CREATE TABLE honeypot_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token TEXT UNIQUE,
+    ip TEXT NOT NULL,
+    ua TEXT,
+    surface TEXT NOT NULL,
+    event_count INTEGER NOT NULL DEFAULT 0,
+    planted_cred_used INTEGER NOT NULL DEFAULT 0,
+    first_seen_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX honeypot_sessions_lookup ON honeypot_sessions(ip, ua, last_seen_at);
+CREATE TABLE honeypot_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL REFERENCES honeypot_sessions(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    surface TEXT NOT NULL,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    query TEXT,
+    status INTEGER,
+    body TEXT,
+    headers TEXT,
+    meta TEXT,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX honeypot_events_session ON honeypot_events(session_id, id);
+CREATE INDEX honeypot_events_created ON honeypot_events(created_at DESC);

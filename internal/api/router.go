@@ -52,8 +52,14 @@ func NewRouter(h *Handlers, bodyLimit int64) http.Handler {
 	protected.HandleFunc("POST /api/v1/backups/{id}/restore", h.RestoreBackup)
 	protected.HandleFunc("GET /api/v1/recovery/export", h.RecoveryExport)
 	protected.HandleFunc("POST /api/v1/recovery/import-preview", h.RecoveryImportPreview)
+	protected.HandleFunc("GET /api/v1/honeypot/sessions", h.HoneypotSessions)
+	protected.HandleFunc("GET /api/v1/honeypot/sessions/{id}", h.HoneypotEvents)
+	protected.HandleFunc("GET /api/v1/honeypot/events", h.HoneypotEvents)
 	root.Handle("/api/v1/", h.requireAuth(protected))
-	root.Handle("/", serveStaticOrSPA(h.staticRoot))
+	// Honeypot trap claims its explicit path allowlist ahead of the
+	// SPA/static catch-all; everything else (and authenticated users) falls
+	// straight through to static serving.
+	root.Handle("/", h.trapOrStatic(serveStaticOrSPA(h.staticRoot)))
 	return chain(root, RequestID, RequestLogger, Recovery, SecurityHeaders, BodyLimit(bodyLimit))
 }
 

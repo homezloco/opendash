@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/opendash-project/opendash/internal/backup"
 	"github.com/opendash-project/opendash/internal/catalog"
 	"github.com/opendash-project/opendash/internal/githubsource"
+	"github.com/opendash-project/opendash/internal/honeypot"
 	"github.com/opendash-project/opendash/internal/models"
 	"github.com/opendash-project/opendash/internal/recovery"
 	"github.com/opendash-project/opendash/internal/runtime"
@@ -30,6 +32,9 @@ type Handlers struct {
 	secureCookies       bool
 	sessionLifetime     time.Duration
 	limiter             *loginLimiter
+	honeypot            *honeypot.Service
+	honeypotLimiter     *trapLimiter
+	trustedProxies      []*net.IPNet
 	dataSource          string
 	catalogRoot         string
 	appsRoot            string
@@ -91,6 +96,13 @@ func (h *Handlers) ConfigureCatalog(catalogRoot, appsRoot string) {
 // the backend returns 404 for non-API routes.
 func (h *Handlers) ConfigureStatic(root string) {
 	h.staticRoot = root
+}
+
+// SetTrustedProxies installs the proxy CIDR allowlist used by clientIP. When
+// empty (the default) only RemoteAddr is trusted — correct for the stock
+// container deploy where the Go server is itself the edge.
+func (h *Handlers) SetTrustedProxies(nets []*net.IPNet) {
+	h.trustedProxies = nets
 }
 
 // SetSourceResolver injects a GitHub resolver, primarily for end-to-end tests
