@@ -21,6 +21,10 @@ OpenDash reads environment variables at startup and exits on invalid values.
 | `OPENDASH_AUTH_ENABLED` | `true` | Require sessions. When false, protected routes are open and auth actions return 404 except bootstrap status. Development only. |
 | `OPENDASH_SECURE_COOKIES` | `false` | Set the session cookie `Secure` attribute. Enable when browser access is HTTPS. |
 | `OPENDASH_SESSION_LIFETIME` | `24h` | Session duration from `1m` through `720h`. |
+| `OPENDASH_HONEYPOT_ENABLED` | `true` | Serve deceptive trap surfaces on the probe-path allowlist and record events to SQLite. |
+| `HONEYPOT_FORWARD_URL` | unset/disabled | Rootwatch base URL for honeypot event federation; `/api/v1/external-honeypot/events` is appended. Forwarding stays off unless both this and `HONEYPOT_FORWARD_TOKEN` are set. Intentionally unprefixed — identical across every ported honeypot. |
+| `HONEYPOT_FORWARD_TOKEN` | unset/disabled | `rw_` write-scope bearer token for the federation endpoint. |
+| `HONEYPOT_FORWARD_TIMEOUT_MS` | `3000` | Per-request forward timeout in milliseconds, 1–60000. Forwarding is fire-and-forget and never blocks trap responses. |
 
 `IdleTimeout` is fixed at 120 seconds and is not currently configurable. Boolean values use Go's accepted boolean syntax (normally `true` or `false`). Relative paths resolve from the process working directory; service deployments should use absolute paths.
 

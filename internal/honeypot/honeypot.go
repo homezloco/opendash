@@ -146,11 +146,20 @@ type Service struct {
 	now    func() time.Time
 	seeds  *Seeds
 	seedsM sync.Mutex
+	// forwarder is the optional federation client (nil = disabled). Set via
+	// SetForwarder at startup; read-only afterwards.
+	forwarder *Forwarder
 }
 
 // New returns a Service backed by the application's SQLite handle.
 func New(db *sql.DB) *Service {
 	return &Service{db: db, now: time.Now}
+}
+
+// SetForwarder attaches the federation forwarder. A nil forwarder (the
+// default) disables forwarding entirely.
+func (s *Service) SetForwarder(f *Forwarder) {
+	s.forwarder = f
 }
 
 // --- Honeytokens -------------------------------------------------------------
@@ -409,6 +418,12 @@ func (s *Service) RecordEvent(ctx context.Context, r *http.Request, sess *Sessio
 		"INSERT INTO honeypot_events(session_id,action,surface,method,path,query,status,body,headers,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
 		sess.ID, ev.Action, string(sess.Surface), r.Method, path, nullString(query),
 		nullInt(ev.Status), nullString(body), nullString(string(headers)), nullString(string(meta)), s.now().Unix())
+	// Federation forwarder — non-blocking enqueue; nil/disabled is a no-op.
+	// The probe happened regardless of whether the local insert landed, so
+	// this runs even when err != nil.
+	if f := s.forwarder; f != nil {
+		f.enqueue(buildForwardPayload(sess, r, ev, path, query, body, headers, meta))
+	}
 	if err != nil {
 		return
 	}

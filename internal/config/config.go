@@ -29,6 +29,13 @@ type Config struct {
 	SecureCookies    bool
 	SessionLifetime  time.Duration
 	HoneypotEnabled  bool
+	// Honeypot federation forwarding — both URL and token must be set or the
+	// feature is disabled (the default). Env names intentionally match the
+	// cross-app convention (no OPENDASH_ prefix): every ported honeypot in
+	// the fleet reads the same three variables.
+	HoneypotForwardURL     string
+	HoneypotForwardToken   string
+	HoneypotForwardTimeout time.Duration
 	// TrustedProxyCIDRs lists proxies whose X-Forwarded-For header may be
 	// honoured when resolving client IPs. Empty means RemoteAddr only —
 	// correct when the server is directly exposed (the stock container).
@@ -37,25 +44,26 @@ type Config struct {
 
 func Load() (*Config, error) {
 	cfg := &Config{
-		HTTPHost:         envOrDefault("OPENDASH_HTTP_HOST", "127.0.0.1"),
-		HTTPPort:         8080,
-		LogLevel:         envOrDefault("OPENDASH_LOG_LEVEL", "info"),
-		ReadTimeout:      10 * time.Second,
-		WriteTimeout:     10 * time.Second,
-		IdleTimeout:      120 * time.Second,
-		ShutdownTimeout:  10 * time.Second,
-		RequestBodyLimit: 1 << 20,
-		UseDockerRuntime: true,
-		CatalogRoot:      envOrDefault("OPENDASH_CATALOG_ROOT", "./catalog"),
-		AppsRoot:         envOrDefault("OPENDASH_APPS_ROOT", "./data/apps"),
-		BackupsRoot:      envOrDefault("OPENDASH_BACKUPS_ROOT", "./data/backups"),
-		WebRoot:          envOrDefault("OPENDASH_WEB_ROOT", "./web/dist"),
-		DatabasePath:     envOrDefault("OPENDASH_DB_PATH", "./data/opendash.db"),
-		DemoMode:         false,
-		AuthEnabled:      true,
-		SecureCookies:    false,
-		SessionLifetime:  24 * time.Hour,
-		HoneypotEnabled:  true,
+		HTTPHost:               envOrDefault("OPENDASH_HTTP_HOST", "127.0.0.1"),
+		HTTPPort:               8080,
+		LogLevel:               envOrDefault("OPENDASH_LOG_LEVEL", "info"),
+		ReadTimeout:            10 * time.Second,
+		WriteTimeout:           10 * time.Second,
+		IdleTimeout:            120 * time.Second,
+		ShutdownTimeout:        10 * time.Second,
+		RequestBodyLimit:       1 << 20,
+		UseDockerRuntime:       true,
+		CatalogRoot:            envOrDefault("OPENDASH_CATALOG_ROOT", "./catalog"),
+		AppsRoot:               envOrDefault("OPENDASH_APPS_ROOT", "./data/apps"),
+		BackupsRoot:            envOrDefault("OPENDASH_BACKUPS_ROOT", "./data/backups"),
+		WebRoot:                envOrDefault("OPENDASH_WEB_ROOT", "./web/dist"),
+		DatabasePath:           envOrDefault("OPENDASH_DB_PATH", "./data/opendash.db"),
+		DemoMode:               false,
+		AuthEnabled:            true,
+		SecureCookies:          false,
+		SessionLifetime:        24 * time.Hour,
+		HoneypotEnabled:        true,
+		HoneypotForwardTimeout: 3 * time.Second,
 	}
 
 	if v := os.Getenv("OPENDASH_HTTP_PORT"); v != "" {
@@ -120,6 +128,15 @@ func Load() (*Config, error) {
 	}
 	if err := parseBool("OPENDASH_HONEYPOT_ENABLED", &cfg.HoneypotEnabled); err != nil {
 		return nil, err
+	}
+	cfg.HoneypotForwardURL = os.Getenv("HONEYPOT_FORWARD_URL")
+	cfg.HoneypotForwardToken = os.Getenv("HONEYPOT_FORWARD_TOKEN")
+	if v := os.Getenv("HONEYPOT_FORWARD_TIMEOUT_MS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 60_000 {
+			return nil, fmt.Errorf("invalid HONEYPOT_FORWARD_TIMEOUT_MS")
+		}
+		cfg.HoneypotForwardTimeout = time.Duration(n) * time.Millisecond
 	}
 	if v := os.Getenv("OPENDASH_TRUSTED_PROXY_CIDRS"); v != "" {
 		for _, part := range strings.Split(v, ",") {
