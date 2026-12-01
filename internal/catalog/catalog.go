@@ -19,7 +19,28 @@ var (
 	idPattern        = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	semVerPattern    = regexp.MustCompile(`^\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$`)
 	portMapPattern   = regexp.MustCompile(`^((\d{1,3}\.)?\d{1,3}\.\d{1,3}\.\d{1,3}:)?(\d+):(\d+)$`)
-	gitHubURLPattern = regexp.MustCompile(`^https://github.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9-]+)/blob/([a-zA-Z0-9.-_]+)/(.+)$`)
+	gitHubURLPattern = regexp.MustCompile(`^https://github.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9-]+)/blob/([^/]+)/(.+)package catalog
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/opendash-project/opendash/internal/models"
+)
+
+var (
+	idPattern        = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	semVerPattern    = regexp.MustCompile(`^\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$`)
+	portMapPattern   = regexp.MustCompile(`^((\d{1,3}\.)?\d{1,3}\.\d{1,3}\.\d{1,3}:)?(\d+):(\d+)$`)
+	)
 )
 
 const projectNamePrefix = "opendash-"
