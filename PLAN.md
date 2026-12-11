@@ -5,4 +5,4 @@
 - [x] Add basic validation for GitHub manifest format.
 
 ## Later
-- [ ] Expand catalog source support to private repositories (requires PAT/auth).
+- [x] Expand catalog source support to private repositories (requires PAT/auth).
