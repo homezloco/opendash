@@ -14,6 +14,7 @@ import (
 	"github.com/opendash-project/opendash/internal/api"
 	"github.com/opendash-project/opendash/internal/auth"
 	"github.com/opendash-project/opendash/internal/config"
+	"github.com/opendash-project/opendash/internal/honeypot"
 	"github.com/opendash-project/opendash/internal/runtime"
 	"github.com/opendash-project/opendash/internal/runtime/docker"
 	"github.com/opendash-project/opendash/internal/runtime/noop"
@@ -61,6 +62,13 @@ func main() {
 
 	h := api.NewHandlers(s, rt)
 	h.ConfigureAuth(auth.New(s.DB(), cfg.SessionLifetime), cfg.AuthEnabled, cfg.SecureCookies, cfg.SessionLifetime)
+	h.SetTrustedProxies(cfg.TrustedProxyCIDRs)
+	if cfg.HoneypotEnabled {
+		hp := honeypot.New(s.DB())
+		hp.SetForwarder(honeypot.NewForwarder(
+			cfg.HoneypotForwardURL, cfg.HoneypotForwardToken, cfg.HoneypotForwardTimeout))
+		h.ConfigureHoneypot(hp)
+	}
 	h.ConfigureCatalog(cfg.CatalogRoot, cfg.AppsRoot)
 	h.ConfigureBackups(cfg.BackupsRoot)
 	h.ConfigureStatic(cfg.WebRoot)

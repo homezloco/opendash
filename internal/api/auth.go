@@ -94,7 +94,7 @@ func (h *Handlers) Bootstrap(w http.ResponseWriter, r *http.Request) {
 	if !h.authAvailable(w) {
 		return
 	}
-	client := clientIP(r)
+	client := h.clientIP(r)
 	if !h.limiter.allow(client) {
 		RespondError(w, http.StatusTooManyRequests, "rate_limited", "too many authentication attempts")
 		return
@@ -124,7 +124,7 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 	if !h.authAvailable(w) {
 		return
 	}
-	client := clientIP(r)
+	client := h.clientIP(r)
 	if !h.limiter.allow(client) {
 		RespondError(w, http.StatusTooManyRequests, "rate_limited", "too many login attempts")
 		return
@@ -244,14 +244,43 @@ func equalToken(provided, expected string) bool {
 	return len(provided) == len(expected) && subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1
 }
 
-// clientIP deliberately trusts only RemoteAddr. Forwarded headers are attacker-controlled
-// unless the application has an explicit trusted-proxy configuration.
-func clientIP(r *http.Request) string {
+// clientIP resolves the client address used for rate limiting and probe
+// capture. RemoteAddr is always authoritative unless it belongs to a
+// configured trusted proxy (OPENDASH_TRUSTED_PROXY_CIDRS) — only then is the
+// leftmost X-Forwarded-For entry honoured. Forwarded headers are otherwise
+// attacker-controlled and ignored.
+func (h *Handlers) clientIP(r *http.Request) string {
+	host := remoteIP(r)
+	if len(h.trustedProxies) == 0 {
+		return host
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ipInNets(ip, h.trustedProxies) {
+		return host
+	}
+	for _, candidate := range strings.Split(r.Header.Get("X-Forwarded-For"), ",") {
+		if fwd := net.ParseIP(strings.TrimSpace(candidate)); fwd != nil {
+			return fwd.String()
+		}
+	}
+	return host
+}
+
+func remoteIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil && host != "" {
 		return host
 	}
 	return r.RemoteAddr
+}
+
+func ipInNets(ip net.IP, nets []*net.IPNet) bool {
+	for _, n := range nets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 type credentials struct {
