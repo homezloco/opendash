@@ -61,7 +61,7 @@ func ValidateManifest(m *models.Manifest) error {
 	}
 
 	if m.Compose.File != "" && !isValidGitHubURL(m.Compose.File) {
-		return fmt.Errorf("compose file must be a valid GitHub URL: %s", m.Compose.File)
+		return fmt.Errorf("compose file must be a valid GitHub URL, got: %q", m.Compose.File)
 	}
 
 	if !semVerPattern.MatchString(m.Version) {
