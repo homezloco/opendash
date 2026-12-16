@@ -23,6 +23,7 @@ type ManifestSource struct {
 	ManifestJSON string      `json:"-"`
 	Checksum     string      `json:"checksum"`
 	Trust        SourceTrust `json:"trust"`
+	Token        string      `json:"-"` // PAT for private repos; never serialized
 	CreatedAt    time.Time   `json:"createdAt"`
 	UpdatedAt    time.Time   `json:"updatedAt"`
 }
