@@ -217,6 +217,18 @@ func (r *Resolver) Resolve(ctx context.Context, u *URL) (commit, checksum string
 	return commit, checksum, manifest, nil
 }
 
+// ResolveWithToken fetches and validates the manifest using a specific token.
+// If token is empty, falls back to the resolver's configured token.
+func (r *Resolver) ResolveWithToken(ctx context.Context, u *URL, token string) (commit, checksum string, manifest *models.Manifest, err error) {
+	origToken := r.Token
+	if token != "" {
+		r.Token = token
+	}
+	commit, checksum, manifest, err = r.Resolve(ctx, u)
+	r.Token = origToken
+	return commit, checksum, manifest, err
+}
+
 // ParseManifest validates the manifest bytes and returns a checksum.
 func ParseManifest(data []byte) (*models.Manifest, string, error) {
 	checksum := sha256.Sum256(data)
