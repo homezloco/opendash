@@ -19,7 +19,7 @@ var (
 	idPattern        = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	semVerPattern    = regexp.MustCompile(`^\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$`)
 	portMapPattern   = regexp.MustCompile(`^((\d{1,3}\.)?\d{1,3}\.\d{1,3}\.\d{1,3}:)?(\d+):(\d+)$`)
-	gitHubURLPattern = regexp.MustCompile(`^https://github.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9-]+)/blob/([a-zA-Z0-9.-_]+)/(.+)$`)
+	gitHubURLPattern = regexp.MustCompile(`^https://github.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9-]+)/blob/([a-zA-Z0-9._/-]+)/(.+)$`)
 )
 
 const projectNamePrefix = "opendash-"
@@ -70,17 +70,8 @@ func ValidateManifest(m *models.Manifest) error {
 	if m.Compose.File != "" && !strings.HasPrefix(m.Compose.File, "https://github.com/") {
 		return fmt.Errorf("invalid compose file URL %q: must start with https://github.com/", m.Compose.File)
 	}
-	if m.Compose.File != "" && !strings.HasPrefix(m.Compose.File, "https://github.com/") {
-		return fmt.Errorf("invalid compose file URL %q: must start with https://github.com/", m.Compose.File)
-	}
-	if m.Compose.File != "" && !strings.HasPrefix(m.Compose.File, "https://github.com/") {
-		return fmt.Errorf("invalid compose file URL %q: must start with https://github.com/", m.Compose.File)
-	}
 	if m.Compose.File == "" && m.Compose.Inline == nil {
 		return errors.New("compose.file or compose.inline is required")
-	}
-	if m.Compose.File != "" && !strings.HasPrefix(m.Compose.File, "https://github.com/") {
-		return fmt.Errorf("invalid compose file URL %q: must start with https://github.com/", m.Compose.File)
 	}
 	if m.Compose.File != "" && m.Compose.Inline != nil {
 		return errors.New("compose.file and compose.inline are mutually exclusive")
