@@ -63,6 +63,59 @@ func LoadManifestFromSource(ctx context.Context, source, token string) (*models.
 	return LoadManifest(source)
 }
 
+// resolveGitHubRawURL converts a GitHub blob URL to a raw.githubusercontent.com URL.
+// Example: https://github.com/owner/repo/blob/branch/path -> https://raw.githubusercontent.com/owner/repo/branch/path
+func resolveGitHubRawURL(githubURL string) (string, error) {
+	matches := gitHubURLPattern.FindStringSubmatch(githubURL)
+	if matches == nil || len(matches) != 5 {
+		return "", fmt.Errorf("invalid GitHub URL format: %s", githubURL)
+	}
+	owner := matches[1]
+	repo := matches[2]
+	ref := matches[3]
+	path := matches[4]
+	return fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s/%s", owner, repo, ref, path), nil
+}
+
+// FetchManifestFromURL fetches a manifest from a GitHub URL (public or private with token).
+func FetchManifestFromURL(ctx context.Context, githubURL, token string) (*models.Manifest, error) {
+	rawURL, err := resolveGitHubRawURL(githubURL)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("fetch manifest: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fetch manifest: status %d", resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read manifest body: %w", err)
+	}
+
+	var m models.Manifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, fmt.Errorf("parse manifest: %w", err)
+	}
+	return &m, nil
+}
+
 func ValidateManifest(m *models.Manifest) error {
 	if !idPattern.MatchString(m.ID) {
 		return fmt.Errorf("invalid manifest id: %q", m.ID)
