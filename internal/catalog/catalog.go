@@ -52,6 +52,15 @@ func LoadManifest(path string) (*models.Manifest, error) {
 	return &m, nil
 }
 
+// LoadManifestFromSource loads a manifest from either a local file path or a GitHub URL.
+// If the source is a GitHub URL and token is provided, it's used for authentication.
+func LoadManifestFromSource(ctx context.Context, source, token string) (*models.Manifest, error) {
+	if isValidGitHubURL(source) {
+		return FetchManifestFromURL(ctx, source, token)
+	}
+	return LoadManifest(source)
+}
+
 func ValidateManifest(m *models.Manifest) error {
 	if !idPattern.MatchString(m.ID) {
 		return fmt.Errorf("invalid manifest id: %q", m.ID)
